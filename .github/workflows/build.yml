@@ -1,0 +1,45 @@
+name: Build DJTPMS
+
+on:
+  push:
+    tags:
+      - 'v[0-9][0-9][0-9][0-9].[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build and validate HACS archive
+        run: |
+          ./build.sh "$GITHUB_REF_NAME"
+          jq -e '.zip_release and .filename == "djtpms.zip"' hacs.json
+          target="$RUNNER_TEMP/release/custom_components/djtpms"
+          mkdir -p "$target"
+          unzip -q djtpms.zip -d "$target"
+          cd "$target"
+          jq empty manifest.json strings.json translations/*.json
+          jq -e --arg tag "$GITHUB_REF_NAME" '.domain == "djtpms" and ("v" + .version) == $tag' manifest.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - run: python -m pip install -r requirements-test.txt
+      - name: Test the packaged integration
+        run: |
+          cp -R tests pytest.ini "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release"
+          python -m pytest -q
+      - uses: actions/upload-artifact@v7
+        with:
+          path: djtpms.zip
+          archive: false
+          if-no-files-found: error

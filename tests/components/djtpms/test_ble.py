@@ -2,38 +2,11 @@
 
 from __future__ import annotations
 
-from bleak.backends.device import BLEDevice
-from bluetooth_data_tools import monotonic_time_coarse
 import pytest
 
-from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
-from homeassistant.components.djtpms.ble import parse_djtpms_service_info
+from custom_components.djtpms.ble import parse_djtpms_service_info
 
-
-def _make_bluetooth_service_info(
-    manufacturer_data: dict[int, bytes],
-    address: str,
-) -> BluetoothServiceInfoBleak:
-    """Create a BluetoothServiceInfoBleak object for testing."""
-    return BluetoothServiceInfoBleak(
-        name="DJTPMS",
-        manufacturer_data=manufacturer_data,
-        service_uuids=["0000ffe0-0000-1000-8000-00805f9b34fb"],
-        address=address,
-        rssi=-74,
-        service_data={},
-        source="local",
-        device=BLEDevice(
-            name="DJTPMS",
-            address=address,
-            details={},
-        ),
-        time=monotonic_time_coarse(),
-        advertisement=None,
-        connectable=True,
-        tx_power=0,
-        raw=None,
-    )
+from . import PAYLOAD, make_service_info
 
 
 @pytest.mark.parametrize(
@@ -51,13 +24,26 @@ def test_parse_djtpms_payloads(
     expected_gauge: int,
 ) -> None:
     """Validate parsed values from captured DJTPMS payloads."""
-    service_info = _make_bluetooth_service_info(
-        manufacturer_data={0: bytes.fromhex(payload_hex)},
-        address="0C:3D:5E:4E:8B:8A",
-    )
+    service_info = make_service_info(bytes.fromhex(payload_hex))
     parsed = parse_djtpms_service_info(service_info)
     assert parsed is not None
     assert parsed.battery_voltage == pytest.approx(expected_battery)
     assert parsed.temperature == expected_temp
     assert parsed.absolute_pressure == expected_abs
     assert parsed.gauge_pressure == expected_gauge
+
+
+@pytest.mark.parametrize("payload", [b"", PAYLOAD[:-1], bytes([0x1E]) + PAYLOAD[1:]])
+def test_reject_invalid_frames(payload: bytes) -> None:
+    """Reject short and corrupt advertisements."""
+    assert parse_djtpms_service_info(make_service_info(payload)) is None
+
+
+def test_service_data_with_negative_temperature_and_low_pressure() -> None:
+    """Service data includes the company ID and a signed temperature byte."""
+    frame = bytes.fromhex("000C1FF60032005B0C3D5E4E8BE6")
+    parsed = parse_djtpms_service_info(make_service_info(frame, service_data=True))
+    assert parsed is not None
+    assert parsed.temperature == -10
+    assert parsed.absolute_pressure == 50
+    assert parsed.gauge_pressure == 0

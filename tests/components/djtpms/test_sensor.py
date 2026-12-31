@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from homeassistant.components.djtpms.ble import DjtpmsAdvertisement
-from homeassistant.components.djtpms.const import (
+from custom_components.djtpms.ble import DjtpmsAdvertisement
+from custom_components.djtpms.const import (
     SENSOR_BATTERY_PERCENTAGE,
     SENSOR_BATTERY_VOLTAGE,
 )
-from homeassistant.components.djtpms.sensor import (
+from custom_components.djtpms.sensor import (
     _battery_percentage_from_voltage,
     _entity_key,
     _sensor_update_to_bluetooth_data_update,
@@ -43,6 +43,7 @@ def test_sensor_update_includes_battery_percentage() -> None:
         temperature=30,
         absolute_pressure=320,
         gauge_pressure=219,
+        received_at=1_770_000_000.0,
     )
 
     data_update = _sensor_update_to_bluetooth_data_update(update)

@@ -31,6 +31,8 @@ Add the integration from the Home Assistant UI. Bluetooth must be enabled and th
 
 Gauge pressure is derived by subtracting a fixed 101 kPa atmospheric pressure from the absolute pressure.
 
+Enable the optional **Last valid reading** diagnostic to see when DJTPMS last received a valid packet. The timestamp stays visible while the sensor is out of range. Home Assistant can filter identical advertisements, so steady readings may leave the timestamp unchanged.
+
 ## Bluetooth Payload Format
 
 ```text

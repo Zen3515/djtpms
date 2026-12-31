@@ -1,0 +1,14 @@
+homeassistant==2026.12.4
+pytest==9.0.2
+
+# Dependencies imported by Home Assistant's bluetooth, usb and hassio components.
+aiohasupervisor==0.11.0
+aiousbwatcher==1.1.2
+bleak==3.0.2
+bleak-retry-connector==4.7.1
+bluetooth-adapters==2.4.0
+bluetooth-auto-recovery==1.6.4
+bluetooth-data-tools==1.29.24
+dbus-fast==5.2.0
+habluetooth==7.2.1
+serialx==1.15.1

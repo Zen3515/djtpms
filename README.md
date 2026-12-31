@@ -44,6 +44,12 @@ The integration creates the following sensor entities per device:
 
 Gauge pressure is derived by subtracting a fixed 101 kPa atmospheric pressure from the absolute pressure.
 
+### Last valid reading
+
+To see when DJTPMS last received a valid reading, enable **Last valid reading** in the device's diagnostic entities. It's disabled by default.
+
+The timestamp stays visible when the sensor goes out of range. The other sensors remain unavailable until a packet passes the checksum. Home Assistant can filter identical advertisements, so the timestamp may stay the same while a tire's readings are steady.
+
 ## Bluetooth Payload Format
 
 The DJTPMS advertisement frame is parsed from manufacturer or service data. The core 12-byte payload layout is:
@@ -69,6 +75,19 @@ Derived values follow the parsing logic in `custom_components/djtpms/ble.py` and
 - Gauge pressure (kPa) = `max(absolute_pressure - 101, 0)`
 
 CRC8 is computed over `[CID0, CID1, VV, TT, PH, PL]` and compared to `CC`.
+
+## Testing and packaging
+
+Run the tests from the repository root with Python 3.14 in a virtual environment.
+
+```sh
+python -m pip install -r requirements-test.txt
+python -m pytest -q
+```
+
+Branch pushes and pull requests run the source tests only. To build a release, push a tag matching the committed version in `custom_components/djtpms/manifest.json` with a leading `v`. For example, version `2026.12.1` uses tag `v2026.12.1`.
+
+GitHub Actions builds `djtpms.zip` from the tagged commit, tests the extracted integration and uploads the ZIP as a workflow artifact. To reproduce the build locally, check out the tag and run `./build.sh` with Git, `jq` and `unzip` installed. Local edits are excluded.
 
 ## Support
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from homeassistant.components.bluetooth.passive_update_processor import (
     PassiveBluetoothDataProcessor,
     PassiveBluetoothDataUpdate,
@@ -24,16 +26,18 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from . import DjtpmsConfigEntry
-from .coordinator import DjtpmsBluetoothUpdate
 from .const import (
     SENSOR_BATTERY_PERCENTAGE,
     SENSOR_BATTERY_VOLTAGE,
+    SENSOR_LAST_VALID_READING,
     SENSOR_PRESSURE_ABSOLUTE,
     SENSOR_PRESSURE_GAUGE,
     SENSOR_TEMPERATURE,
 )
+from .coordinator import DjtpmsBluetoothUpdate
 
 BATTERY_DISCHARGE_CURVE: tuple[tuple[float, int], ...] = (
     (3.3, 100),
@@ -83,6 +87,13 @@ SENSOR_DESCRIPTIONS: dict[str, SensorEntityDescription] = {
         native_unit_of_measurement=UnitOfPressure.KPA,
         state_class=SensorStateClass.MEASUREMENT,
     ),
+    SENSOR_LAST_VALID_READING: SensorEntityDescription(
+        key=SENSOR_LAST_VALID_READING,
+        name="Last valid reading",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
 }
 
 VALUE_ATTRS: dict[str, str] = {
@@ -90,6 +101,7 @@ VALUE_ATTRS: dict[str, str] = {
     SENSOR_TEMPERATURE: "temperature",
     SENSOR_PRESSURE_ABSOLUTE: "absolute_pressure",
     SENSOR_PRESSURE_GAUGE: "gauge_pressure",
+    SENSOR_LAST_VALID_READING: "received_at",
 }
 
 
@@ -181,6 +193,16 @@ class DjtpmsBluetoothSensorEntity(
     """Representation of a DJTPMS sensor."""
 
     @property
-    def native_value(self) -> float | int | None:
+    def available(self) -> bool:
+        """Keep the timestamp visible when the device goes out of range."""
+        if self.entity_key.key == SENSOR_LAST_VALID_READING:
+            return self.entity_key in self.processor.entity_data
+        return super().available
+
+    @property
+    def native_value(self) -> float | int | datetime | None:
         """Return the native value."""
-        return self.processor.entity_data.get(self.entity_key)
+        value = self.processor.entity_data.get(self.entity_key)
+        if self.entity_key.key == SENSOR_LAST_VALID_READING and value is not None:
+            return dt_util.utc_from_timestamp(value)
+        return value

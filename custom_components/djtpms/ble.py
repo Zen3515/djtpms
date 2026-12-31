@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+import time
 
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 
@@ -18,6 +19,7 @@ class DjtpmsAdvertisement:
     temperature: int
     absolute_pressure: int
     gauge_pressure: int
+    received_at: float
 
 
 def parse_djtpms_service_info(
@@ -25,7 +27,8 @@ def parse_djtpms_service_info(
 ) -> DjtpmsAdvertisement | None:
     """Parse DJTPMS data from a BluetoothServiceInfoBleak."""
     for payload, manufacturer_id in _iter_payloads(service_info):
-        if (parsed := _parse_payload(payload, manufacturer_id)) is not None:
+        parsed = _parse_payload(payload, manufacturer_id, service_info.time)
+        if parsed is not None:
             return parsed
     return None
 
@@ -41,7 +44,7 @@ def _iter_payloads(
 
 
 def _parse_payload(
-    payload: bytes, manufacturer_id: int | None
+    payload: bytes, manufacturer_id: int | None, received_monotonic: float
 ) -> DjtpmsAdvertisement | None:
     """Parse a candidate payload into DJTPMS data."""
     if len(payload) < PAYLOAD_MIN_LENGTH:
@@ -59,11 +62,14 @@ def _parse_payload(
         absolute_pressure = (payload12[2] << 8) | payload12[3]
         gauge_pressure = max(absolute_pressure - ATMOSPHERIC_PRESSURE_KPA, 0)
 
+        # HA may replay a cached packet at setup. Preserve its original age.
+        age = max(0.0, time.monotonic() - received_monotonic)
         return DjtpmsAdvertisement(
             battery_voltage=battery_voltage,
             temperature=temperature,
             absolute_pressure=absolute_pressure,
             gauge_pressure=gauge_pressure,
+            received_at=time.time() - age,
         )
 
     return None
