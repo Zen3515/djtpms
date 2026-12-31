@@ -85,9 +85,11 @@ python -m pip install -r requirements-test.txt
 python -m pytest -q
 ```
 
-Branch pushes and pull requests run the source tests only. To build a release, push a tag matching the committed version in `custom_components/djtpms/manifest.json` with a leading `v`. For example, version `2026.12.1` uses tag `v2026.12.1`.
+Branch pushes and pull requests run the source tests only. To publish a release, push a new tag such as `v2026.12.1` or `v2027.1.0`. Use a four-digit year, a month from 1 to 12 and a patch number starting at 0, with no leading zeros.
 
-GitHub Actions builds `djtpms.zip` from the tagged commit, tests the extracted integration and uploads the ZIP as a workflow artifact. To reproduce the build locally, check out the tag and run `./build.sh` with Git, `jq` and `unzip` installed. Local edits are excluded.
+GitHub Actions writes the tag version without the leading `v` into the packaged `manifest.json`. There is no need to edit the version in the repository. After the extracted integration passes its tests, the workflow publishes `djtpms.zip` and its SHA-256 checksum on [GitHub Releases](https://github.com/Zen3515/djtpms/releases).
+
+To reproduce the build locally, check out the tag and run `./build.sh` with Git, `jq`, `tar`, `zip` and `unzip` installed. The build reads only committed files and leaves your working tree manifest unchanged.
 
 ## Support
 
